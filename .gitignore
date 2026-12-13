@@ -1,0 +1,22 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Frontend (for Checkpoint 3)
+node_modules/
+dist/
+.next/
+
+# Editor & OS
+.vscode/
+.DS_Store
+Thumbs.db
