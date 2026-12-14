@@ -6,6 +6,8 @@ from fastapi import FastAPI, HTTPException, Request
 from google import genai
 from pydantic import BaseModel, Field
 
+from app.db import create_db_pool
+
 load_dotenv()
 
 
@@ -24,22 +26,28 @@ class QueryResponse(BaseModel):
 async def lifespan(app: FastAPI):
     # Startup: create shared resources once
     client = genai.Client()
+    db_pool = await create_db_pool()
     app.state.genai_client = client
-    print("Startup: Gemini client initialized")
+    app.state.db_pool = db_pool
+    print("Startup: Gemini client and Neon DB pool initialized")
 
     yield  # Server runs and handles requests while paused here
 
     # Shutdown: clean up resources cleanly
     client.close()
-    print("Shutdown: Gemini client closed")
-
+    await db_pool.close()
+    print("Shutdown: Neon DB pool and Gemini client closed")
 
 app = FastAPI(title="DevDocs RAG API", version="0.1.0", lifespan=lifespan)
 
-
 @app.get("/health")
-async def health_check() -> dict[str, str]:
-    return {"status": "ok"}
+async def health_check(request: Request) -> dict[str, str]:
+    try:
+        async with request.app.state.db_pool.acquire() as conn:
+            await conn.fetchval("SELECT 1")
+        return {"status": "ok", "database": "connected"}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}") from exc
 
 
 @app.post("/query", response_model=QueryResponse)
